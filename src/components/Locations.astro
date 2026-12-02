@@ -1,42 +1,14 @@
 ---
 import LocationCard from './LocationCard.astro';
-import elSupercito from '../assets/images/el-supercito.png';
-import cocinaFaby from '../assets/images/cocina-faby.jpeg';
-import quesitoLindo from '../assets/images/quesito-lindo.jpeg';
-import fruteriaCastillo from '../assets/images/fruteria-castillo.jpeg';
+import { SHEET_PUNTOS } from '../consts';
+import { loadSheet, resolveImage } from '../sheets';
 
-const locations = [
-  {
-    name: 'El supercito',
-    address: 'Calle Cuarta y Matamoros, Zona Centro.',
-    mapImage: elSupercito,
-    mapLink: 'https://maps.app.goo.gl/9uCLu9ZaeHCrJ1zu9'
-  },
-  {
-    name: 'Cocina de Faby',
-    address: 'Calle Colombia Frente a transito.',
-    mapImage: cocinaFaby,
-    mapLink: 'https://maps.app.goo.gl/guKx2qQw4Nj7gC4D9'
-  },
-  {
-    name: 'Cocina de Faby Corredor Comercial',
-    address: 'Kilometro 14, Plaza Ontario.',
-    mapImage: cocinaFaby,
-    mapLink: 'https://maps.app.goo.gl/eM6oduhoXbE7XYB77'
-  },
-  {
-    name: 'Quesito Lindo',
-    address: 'Avenida Allende y 11.',
-    mapImage: quesitoLindo,
-    mapLink: 'https://maps.app.goo.gl/3GXKw5gYhPmFAQAr9'
-  },
-  {
-    name: 'Fruteria Hermanos Castillo',
-    address: 'Kilometro 5, Corredor Comercial',
-    mapImage: fruteriaCastillo,
-    mapLink: 'https://maps.app.goo.gl/Ejk4CNg1f5u2ygFx9'
-  }
-];
+const locations = (await loadSheet(SHEET_PUNTOS)).map(row => ({
+  name: row.nombre,
+  address: row.direccion,
+  mapImage: resolveImage(row.foto),
+  mapLink: row.mapa
+}));
 ---
 
 <section id="puntos-venta" class="section locations">

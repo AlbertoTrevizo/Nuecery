@@ -107,3 +107,6 @@ a { color: inherit; }
   border-color: var(--terracota-oscuro);
   color: var(--crema);
 }
+
+/* Logo de respaldo cuando un producto o punto de venta no tiene foto */
+img[src$="nuecery-logo.png"] { object-fit: contain; padding: 1.5rem; }

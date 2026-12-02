@@ -5,7 +5,9 @@ const { name, address, mapImage, mapLink } = Astro.props;
 ---
 
 <article class="location-card">
-  <Image src={mapImage} alt={`Foto de ${name}`} width={720} widths={[360, 720]} sizes="(max-width: 640px) 100vw, 360px" />
+  {typeof mapImage === 'string'
+    ? <img src={mapImage} alt={`Foto de ${name}`} loading="lazy" />
+    : <Image src={mapImage} alt={`Foto de ${name}`} width={720} widths={[360, 720]} sizes="(max-width: 640px) 100vw, 360px" />}
   <div class="info">
     <h3>{name}</h3>
     <p>{address}</p>

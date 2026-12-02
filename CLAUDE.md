@@ -17,10 +17,10 @@ There are no tests, linter, or formatter configured.
 ## Architecture
 
 - `src/pages/index.astro` is the only page. It owns the `<head>` (Google Fonts Karla, Font Awesome 5 from cdnjs, global stylesheet, favicon) and the hero section, then composes `Header`, `Presentations`, `Kitchen`, `Locations`, `Contact`, `Footer`.
-- Content lives as hardcoded arrays in component frontmatter, not in a CMS or content collections:
-  - Products: `products` array in `Presentations.astro`, rendered via `ProductCard.astro`. Each card links to WhatsApp with a prefilled message naming the product.
-  - Points of sale: `locations` array in `Locations.astro`, rendered via `LocationCard.astro`.
-  - Recipe photos: `ideas` array in `Kitchen.astro`. Ordering steps: `steps` array in `Contact.astro`.
+- Products and points of sale come from a Google Sheet (owned by the store owner), read at build time by `loadSheet` in `src/sheets.ts`. The tabs are published as TSV, and their URLs are `SHEET_PRODUCTOS` and `SHEET_PUNTOS` in `src/consts.ts`. Columns are `nombre, descripcion, presentaciones (comma-separated), precios (not shown), foto, activo` and `nombre, direccion, mapa, foto, activo`. Rows with `activo = no` are hidden. If the sheet can't be read, the build fails on purpose, so the previous deploy stays live.
+  - `foto` is either a filename in `src/assets/images/` (optimized through `<Image>`) or a URL (Drive share links are rewritten, rendered with a plain `<img>` and never fetched at build). An empty or unknown value falls back to the logo.
+  - Content changes go live when Netlify rebuilds, which the "Publicar web" menu in the sheet triggers through a Netlify build hook (Apps Script).
+  - Recipe photos (`ideas` in `Kitchen.astro`) and ordering steps (`steps` in `Contact.astro`) are still hardcoded.
 - WhatsApp and Instagram URLs live in `src/consts.ts`. Import them from there instead of hardcoding.
 - Nav links in `Header.astro` point to section ids (`#presentaciones`, `#cocina`, `#puntos-venta`, `#contacto`), so keep them in sync when renaming sections.
 
