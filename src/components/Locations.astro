@@ -1,7 +1,7 @@
 ---
 import LocationCard from './LocationCard.astro';
 import { SHEET_PUNTOS } from '../consts';
-import { loadSheet, resolveImage } from '../sheets';
+import { loadSheet, resolveImage, mapCoords } from '../sheets';
 
 const locations = (await loadSheet(SHEET_PUNTOS)).map(row => ({
   name: row.nombre,
@@ -9,6 +9,12 @@ const locations = (await loadSheet(SHEET_PUNTOS)).map(row => ({
   mapImage: resolveImage(row.foto),
   mapLink: row.mapa
 }));
+
+const points = (await Promise.all(locations.map(async ({ name, address, mapLink }) => {
+  const coords = await mapCoords(mapLink);
+  if (!coords) console.warn(`[sheets] No se encontraron coordenadas para "${name}", no sale en el mapa.`);
+  return coords && { name, address, mapLink, coords };
+}))).filter(Boolean);
 ---
 
 <section id="puntos-venta" class="section locations">
@@ -20,8 +26,53 @@ const locations = (await loadSheet(SHEET_PUNTOS)).map(row => ({
     <div class="locations-grid">
       {locations.map(location => <LocationCard {...location} />)}
     </div>
+    {points.length > 0 && (
+      <div class="map-card">
+        <h3>Encuéntranos en el mapa</h3>
+        <div id="mapa-puntos" class="map" role="region" aria-label="Mapa de los puntos de venta en Cuauhtémoc" data-points={JSON.stringify(points)}></div>
+      </div>
+    )}
   </div>
 </section>
+
+<script>
+  import L from 'leaflet';
+  import 'leaflet/dist/leaflet.css';
+
+  const el = document.getElementById('mapa-puntos');
+  if (el) {
+    const points: { name: string; address: string; mapLink: string; coords: [number, number] }[] = JSON.parse(el.dataset.points!);
+    const map = L.map(el, { scrollWheelZoom: false });
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(map);
+
+    const icon = L.divIcon({
+      className: 'map-pin',
+      html: '<i class="fas fa-map-marker-alt" aria-hidden="true"></i>',
+      iconSize: [30, 40],
+      iconAnchor: [15, 40],
+      popupAnchor: [0, -36]
+    });
+
+    const markers = points.map(p => {
+      // textContent en vez de HTML para que el texto de la hoja no se interprete
+      const popup = document.createElement('div');
+      const name = popup.appendChild(document.createElement('strong'));
+      name.textContent = p.name;
+      popup.appendChild(document.createElement('p')).textContent = p.address;
+      const link = popup.appendChild(document.createElement('a'));
+      Object.assign(link, { href: p.mapLink, target: '_blank', rel: 'noopener', textContent: 'Cómo llegar' });
+      return L.marker(p.coords, { icon, title: p.name, alt: p.name }).bindPopup(popup).addTo(map);
+    });
+    map.fitBounds(L.featureGroup(markers).getBounds(), { padding: [48, 48], maxZoom: 16 });
+
+    // la rueda del mouse solo hace zoom al usar el mapa, así no atrapa el scroll de la página
+    map.on('focus', () => map.scrollWheelZoom.enable());
+    map.on('blur', () => map.scrollWheelZoom.disable());
+  }
+</script>
 
 <style>
   .locations { background: var(--rosa); }
@@ -30,5 +81,71 @@ const locations = (await loadSheet(SHEET_PUNTOS)).map(row => ({
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
     gap: 1.5rem;
+  }
+
+  .map-card {
+    margin-top: 3rem;
+    padding: 1.5rem;
+    background: var(--crema);
+    border-radius: 20px;
+    text-align: center;
+  }
+
+  .map-card h3 {
+    margin-bottom: 1.25rem;
+    font-size: 1.6rem;
+  }
+
+  .map {
+    height: clamp(360px, 65vh, 560px);
+    border-radius: 14px;
+    isolation: isolate; /* las capas de Leaflet no pasan encima del header fijo */
+    font-family: var(--body);
+    text-align: left;
+  }
+
+  /* tono cálido sobre los mosaicos de OpenStreetMap para que combinen con la paleta */
+  .map :global(.leaflet-tile-pane) { filter: sepia(0.25) saturate(0.85); }
+
+  .map :global(.map-pin) {
+    color: var(--terracota-oscuro);
+    font-size: 2.5rem;
+    line-height: 1;
+    text-align: center;
+    filter: drop-shadow(0 3px 3px rgba(77, 58, 64, 0.35));
+  }
+
+  .map :global(.leaflet-popup-content-wrapper) {
+    background: var(--crema);
+    color: var(--ciruela);
+    border-radius: 14px;
+  }
+
+  .map :global(.leaflet-popup-content) {
+    margin: 0.9rem 1.1rem;
+    font-size: 0.95rem;
+    line-height: 1.4;
+  }
+
+  .map :global(.leaflet-popup-content strong) {
+    font-family: var(--display);
+    font-size: 1.2rem;
+    font-weight: 400;
+  }
+
+  .map :global(.leaflet-popup-content p) {
+    margin: 0.25rem 0 0.5rem;
+    color: var(--ciruela-suave);
+  }
+
+  .map :global(.leaflet-popup-content a) {
+    color: var(--terracota-oscuro);
+    font-weight: 700;
+  }
+
+  .map :global(.leaflet-popup-tip) { background: var(--crema); }
+
+  @media (max-width: 640px) {
+    .map-card { padding: 0.75rem; }
   }
 </style>

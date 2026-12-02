@@ -1,13 +1,14 @@
 ---
 import { Image } from 'astro:assets';
-import tartas from '../assets/images/nuez5.jpg';
-import garapinada from '../assets/images/nuez6.jpg';
-import cupcake from '../assets/images/nuez7.jpg';
+// Fotos de Unsplash (licencia libre): Diego Arenas de Rodrigo, note thanun y sheri silver
+import reposteria from '../assets/images/reposteria.jpg';
+import smoothies from '../assets/images/smoothies.jpg';
+import ensaladas from '../assets/images/ensaladas.jpg';
 
 const ideas = [
-  { image: tartas, caption: 'Tartaletas de nuez' },
-  { image: garapinada, caption: 'Garapiñada con miel y canela' },
-  { image: cupcake, caption: 'Cupcakes con nuez' }
+  { image: reposteria, caption: 'Repostería', alt: 'Tartaleta cubierta de nuez pecana junto a un café' },
+  { image: smoothies, caption: 'Smoothies', alt: 'Smoothie bowl con granola y nueces en un tazón de madera' },
+  { image: ensaladas, caption: 'Ensaladas', alt: 'Ensalada de arúgula con calabaza asada, queso y nueces' }
 ];
 ---
 
@@ -16,7 +17,7 @@ const ideas = [
     <div class="kitchen-text">
       <h2>Para tu cocina y tu mesa</h2>
       <p>
-        Nuestra nuez va bien en pays, pasteles, ensaladas o sola como botana.
+        Nuestra nuez va bien en repostería, smoothies, ensaladas o sola como botana.
         Aquí van algunas ideas para usarla.
       </p>
       <a href="#presentaciones" class="btn btn-outline">Elegir presentación</a>
@@ -25,7 +26,7 @@ const ideas = [
       {ideas.map(idea => (
         <li>
           <figure>
-            <Image src={idea.image} alt={idea.caption} width={640} widths={[320, 640]} sizes="(max-width: 760px) 45vw, 240px" />
+            <Image src={idea.image} alt={idea.alt} width={640} widths={[320, 640]} sizes="(max-width: 760px) 45vw, 240px" />
             <figcaption>{idea.caption}</figcaption>
           </figure>
         </li>

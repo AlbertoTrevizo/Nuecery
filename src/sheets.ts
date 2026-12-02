@@ -16,6 +16,19 @@ export async function loadSheet(url: string): Promise<Record<string, string>[]> 
     .filter(row => row.nombre && row.activo?.toLowerCase() !== 'no');
 }
 
+// Saca la latitud y longitud de un link de Google Maps. Los links cortos (maps.app.goo.gl)
+// redirigen a la URL completa, que trae el lugar como !3d<lat>!4d<lng>.
+// Si no se encuentran, regresa null y ese punto solo no sale en el mapa.
+export async function mapCoords(link: string): Promise<[number, number] | null> {
+  let url = link;
+  if (!/!3d|@-?\d/.test(url)) {
+    const res = await fetch(link, { redirect: 'manual' }).catch(() => null);
+    url = res?.headers.get('location') ?? '';
+  }
+  const m = url.match(/!3d(-?[\d.]+)!4d(-?[\d.]+)/) ?? url.match(/@(-?[\d.]+),(-?[\d.]+)/);
+  return m ? [Number(m[1]), Number(m[2])] : null;
+}
+
 const LOGO = '/images/nuecery-logo.png';
 
 // Devuelve una imagen local (se optimiza con <Image>) o una URL (se muestra con <img>).
