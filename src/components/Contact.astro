@@ -1,5 +1,6 @@
 ---
 import { WHATSAPP, INSTAGRAM } from '../consts';
+import Icon from './Icon.astro';
 
 const steps = [
   { title: 'Elige tu producto', text: 'Revisa nuestras presentaciones y elige la que más te guste.' },
@@ -25,10 +26,10 @@ const steps = [
     </ol>
     <div class="contact-actions">
       <a href={WHATSAPP} class="btn btn-light" target="_blank" rel="noopener">
-        <i class="fab fa-whatsapp" aria-hidden="true"></i> Escribir por WhatsApp
+        <Icon name="whatsapp" /> Escribir por WhatsApp
       </a>
       <a href={INSTAGRAM} class="btn btn-ghost" target="_blank" rel="noopener">
-        <i class="fab fa-instagram" aria-hidden="true"></i> Ver Instagram
+        <Icon name="instagram" /> Ver Instagram
       </a>
     </div>
   </div>
@@ -55,6 +56,8 @@ const steps = [
   .step-number {
     display: block;
     font-family: var(--display);
+    font-variant-ligatures: none;
+    font-feature-settings: "calt" 0, "liga" 0, "dlig" 0, "salt" 0;
     font-size: 4rem;
     line-height: 1;
     color: var(--caramelo);

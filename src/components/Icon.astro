@@ -1,0 +1,13 @@
+---
+import { icons } from '../icons';
+
+interface Props {
+  name: keyof typeof icons;
+}
+
+const { viewBox, path } = icons[Astro.props.name];
+---
+
+<svg {viewBox} fill="currentColor" width="1em" height="1em" aria-hidden="true">
+  <path d={path} />
+</svg>

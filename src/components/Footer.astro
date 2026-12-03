@@ -1,13 +1,14 @@
 ---
 import { WHATSAPP, INSTAGRAM } from '../consts';
+import Icon from './Icon.astro';
 ---
 <footer class="footer">
   <div class="container footer-inner">
     <img src="/images/nuecery-logo.png" alt="Nuecery" width="48" height="48" />
     <p>&copy; {new Date().getFullYear()} Nuecery Cuauhtémoc. Todos los derechos reservados.</p>
     <div class="social">
-      <a href={INSTAGRAM} target="_blank" rel="noopener" aria-label="Instagram"><i class="fab fa-instagram" aria-hidden="true"></i></a>
-      <a href={WHATSAPP} target="_blank" rel="noopener" aria-label="WhatsApp"><i class="fab fa-whatsapp" aria-hidden="true"></i></a>
+      <a href={INSTAGRAM} target="_blank" rel="noopener" aria-label="Instagram"><Icon name="instagram" /></a>
+      <a href={WHATSAPP} target="_blank" rel="noopener" aria-label="WhatsApp"><Icon name="whatsapp" /></a>
     </div>
   </div>
 </footer>

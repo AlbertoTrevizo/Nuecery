@@ -1,5 +1,6 @@
 ---
 import { WHATSAPP } from '../consts';
+import Icon from './Icon.astro';
 ---
 <header class="header">
   <div class="container header-inner">
@@ -13,7 +14,7 @@ import { WHATSAPP } from '../consts';
       <a href="#contacto">Contacto</a>
     </nav>
     <a href={WHATSAPP} class="btn header-cta" target="_blank" rel="noopener">
-      <i class="fab fa-whatsapp" aria-hidden="true"></i> Pedir
+      <Icon name="whatsapp" /> Pedir
     </a>
   </div>
 </header>

@@ -1,5 +1,6 @@
 ---
-import { Image } from "astro:assets";
+import { Image, getImage } from "astro:assets";
+import Icon from "../components/Icon.astro";
 import Header from "../components/Header.astro";
 import Presentations from "../components/Presentations.astro";
 import Kitchen from "../components/Kitchen.astro";
@@ -8,19 +9,34 @@ import Contact from "../components/Contact.astro";
 import Footer from "../components/Footer.astro";
 import { WHATSAPP } from "../consts";
 import heroImg from "../assets/images/nuez8.jpg";
+
+const title = 'Nuecery | Nuez pecana en Cuauhtémoc, Chihuahua';
+const description = 'Nuez pecana de Cuauhtémoc, Chihuahua. Nuez pecana y más en distintas presentaciones.';
+const og = await getImage({ src: heroImg, width: 1200, height: 630, format: 'jpeg' });
+const ogImage = new URL(og.src, Astro.site);
 ---
 
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Nuecery</title>
-    <meta name="description" content="Nuez pecana de Cuauhtémoc, Chihuahua. Nuez pecana y más en distintas presentaciones." />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_MX" />
+    <meta property="og:site_name" content="Nuecery" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={Astro.site} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preload" href="/fonts/Catchy.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="icon" type="image/png" href="/images/nuecery-logo.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Karla:wght@400;600;700&display=swap" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
     <link rel="stylesheet" href="/styles/styles.css" />
   </head>
   <body>
@@ -36,7 +52,7 @@ import heroImg from "../assets/images/nuez8.jpg";
             <div class="hero-actions">
               <a href="#presentaciones" class="btn">Ver productos</a>
               <a href={WHATSAPP} class="btn btn-outline" target="_blank" rel="noopener">
-                <i class="fab fa-whatsapp" aria-hidden="true"></i> Pedir por WhatsApp
+                <Icon name="whatsapp" /> Pedir por WhatsApp
               </a>
             </div>
           </div>
@@ -47,6 +63,7 @@ import heroImg from "../assets/images/nuez8.jpg";
               width={900} widths={[480, 900]}
               sizes="(max-width: 760px) 80vw, 440px"
               loading="eager"
+              fetchpriority="high"
               class="hero-photo"
             />
             <img src="/images/nuecery-logo.png" alt="" class="hero-seal" width="150" height="150" />

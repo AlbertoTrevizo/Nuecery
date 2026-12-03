@@ -7,7 +7,8 @@ const products = (await loadSheet(SHEET_PRODUCTOS)).map(row => ({
   name: row.nombre,
   description: row.descripcion,
   image: resolveImage(row.foto),
-  presentaciones: row.presentaciones.split(',').map(s => s.trim()).filter(Boolean)
+  presentaciones: row.presentaciones.split(',').map(s => s.trim()).filter(Boolean),
+  precios: row.precios.split(',').map(s => s.trim())
 }));
 ---
 
@@ -15,9 +16,9 @@ const products = (await loadSheet(SHEET_PRODUCTOS)).map(row => ({
   <div class="container">
     <div class="section-head">
       <h2>Nuestras presentaciones</h2>
-      <p>Nuez pecana y más, en distintas presentaciones.</p>
+      <p>Entera, en trozos, picada o garapiñada: elige la que va con tu receta.</p>
     </div>
-    <div class="products">
+    <div class="products" role="region" aria-label="Productos" tabindex="0">
       {products.map(product => <ProductCard {...product} />)}
     </div>
   </div>
@@ -29,5 +30,18 @@ const products = (await loadSheet(SHEET_PRODUCTOS)).map(row => ({
     flex-wrap: wrap;
     justify-content: center;
     gap: 1.75rem;
+  }
+
+  @media (max-width: 760px) {
+    .products {
+      flex-wrap: nowrap;
+      justify-content: flex-start;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      margin-inline: -1rem;
+      padding-inline: 1rem;
+      scroll-padding-inline: 1rem;
+      scrollbar-width: none;
+    }
   }
 </style>

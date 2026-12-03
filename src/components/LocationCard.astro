@@ -1,5 +1,6 @@
 ---
 import { Image } from 'astro:assets';
+import Icon from './Icon.astro';
 
 const { name, address, mapImage, mapLink } = Astro.props;
 ---
@@ -12,7 +13,7 @@ const { name, address, mapImage, mapLink } = Astro.props;
     <h3>{name}</h3>
     <p>{address}</p>
     <a href={mapLink} target="_blank" rel="noopener">
-      <i class="fas fa-map-marker-alt" aria-hidden="true"></i> Cómo llegar
+      <Icon name="map-marker-alt" /> Cómo llegar
     </a>
   </div>
 </article>

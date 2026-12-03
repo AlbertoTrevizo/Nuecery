@@ -1,15 +1,18 @@
 ---
 import { Image } from 'astro:assets';
+import { orderLink, SHEET_PRODUCTOS } from '../consts';
+import { loadSheet } from '../sheets';
 // Fotos de Unsplash (licencia libre): Diego Arenas de Rodrigo, note thanun y sheri silver
 import reposteria from '../assets/images/reposteria.jpg';
 import smoothies from '../assets/images/smoothies.jpg';
 import ensaladas from '../assets/images/ensaladas.jpg';
 
 const ideas = [
-  { image: reposteria, caption: 'Repostería', alt: 'Tartaleta cubierta de nuez pecana junto a un café' },
-  { image: smoothies, caption: 'Smoothies', alt: 'Smoothie bowl con granola y nueces en un tazón de madera' },
-  { image: ensaladas, caption: 'Ensaladas', alt: 'Ensalada de arúgula con calabaza asada, queso y nueces' }
+  { image: reposteria, caption: 'Repostería', producto: 'Nuez Granillo', alt: 'Tartaleta cubierta de nuez pecana junto a un café' },
+  { image: smoothies, caption: 'Smoothies', producto: 'Nuez Corazón', alt: 'Smoothie bowl con granola y nueces en un tazón de madera' },
+  { image: ensaladas, caption: 'Ensaladas', producto: 'Nuez Pedacería', alt: 'Ensalada de arúgula con calabaza asada, queso y nueces' }
 ];
+const products = await loadSheet(SHEET_PRODUCTOS);
 ---
 
 <section id="cocina" class="section kitchen">
@@ -26,8 +29,11 @@ const ideas = [
       {ideas.map(idea => (
         <li>
           <figure>
-            <Image src={idea.image} alt={idea.alt} width={640} widths={[320, 640]} sizes="(max-width: 760px) 45vw, 240px" />
+            <Image src={idea.image} alt={idea.alt} width={640} widths={[320, 640]} sizes="(max-width: 760px) 30vw, 240px" />
             <figcaption>{idea.caption}</figcaption>
+            {products.some(product => product.nombre === idea.producto) && (
+              <a class="recommendation" href={orderLink(idea.producto)} target="_blank" rel="noopener">Usa {idea.producto}</a>
+            )}
           </figure>
         </li>
       ))}
@@ -75,14 +81,25 @@ const ideas = [
   figcaption {
     margin-top: 0.75rem;
     font-family: var(--display);
+    font-variant-ligatures: none;
+    font-feature-settings: "calt" 0, "liga" 0, "dlig" 0, "salt" 0;
     font-size: 1.2rem;
+    text-align: center;
+  }
+
+  .recommendation {
+    display: block;
+    margin-top: 0.5rem;
+    color: var(--terracota-oscuro);
+    font-size: 0.85rem;
+    font-weight: 700;
     text-align: center;
   }
 
   @media (max-width: 760px) {
     .kitchen-inner { grid-template-columns: 1fr; }
-    .gallery { grid-template-columns: repeat(2, 1fr); }
+    .gallery { gap: 0.6rem; }
     .gallery li:nth-child(2) { margin-top: 2rem; }
-    .gallery li:nth-child(3) { display: none; }
+    figcaption { font-size: 1rem; }
   }
 </style>
