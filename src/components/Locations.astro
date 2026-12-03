@@ -87,9 +87,10 @@ const points = (await Promise.all(locations.map(async ({ name, address, mapLink 
   .section-head p { color: var(--ciruela); }
 
   .locations-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-    gap: 1.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1.75rem;
   }
 
   .map-card {
