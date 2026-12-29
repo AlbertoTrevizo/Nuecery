@@ -355,4 +355,11 @@ const catalog = await Promise.all((await loadSheet(SHEET_PRODUCTOS)).flatMap(row
     text-decoration: underline;
     text-underline-offset: 3px;
   }
+
+  /* celulares angostos: más espacio para el nombre del producto */
+  @media (max-width: 360px) {
+    .cart-inner { padding-inline: 1rem; }
+    .line { gap: 0.6rem; }
+    .line img { width: 44px; height: 60px; }
+  }
 </style>
