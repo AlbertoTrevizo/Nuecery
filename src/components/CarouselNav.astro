@@ -1,0 +1,93 @@
+---
+import Icon from './Icon.astro';
+
+const { names, prev, next, autoplay = false } = Astro.props;
+---
+
+{names.length > 1 && (
+  <div class="carousel-nav">
+    <button type="button" class="arrow" data-prev aria-label={prev}><Icon name="chevron-left" /></button>
+    <div class="dots">
+      {names.map((name, i) => (
+        <button type="button" class="dot" data-go={i} aria-label={`${name}, ${i + 1} de ${names.length}`} aria-current={i === 0 ? 'true' : 'false'}></button>
+      ))}
+    </div>
+    <button type="button" class="arrow next" data-next aria-label={next}><Icon name="chevron-left" /></button>
+    {autoplay && (
+      <button type="button" class="auto" data-auto aria-label="Reproducir carrusel">
+        <Icon name="pause" /><Icon name="play" />
+      </button>
+    )}
+  </div>
+)}
+<p class="visually-hidden" role="status"></p>
+
+<style>
+  .carousel-nav {
+    position: relative;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+  }
+
+  button {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ciruela);
+    font-size: 1rem;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .arrow {
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    background: var(--terracota-oscuro);
+    color: var(--crema);
+    transition: background-color 0.2s, scale 0.2s;
+  }
+
+  .arrow:hover { background: var(--ciruela); }
+  .arrow:active { scale: 0.92; }
+  .next :global(svg) { transform: scaleX(-1); }
+
+  .dots { display: flex; }
+
+  .dot {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .dot::before {
+    content: '';
+    width: 0.6rem;
+    height: 0.6rem;
+    border: 2px solid var(--ciruela);
+    border-radius: 999px;
+    transition: width 0.3s, background-color 0.3s;
+  }
+
+  .dot[aria-current='true']::before {
+    width: 1.35rem;
+    background: var(--ciruela);
+  }
+
+  .auto {
+    width: 2rem;
+    height: 2rem;
+    font-size: 0.8rem;
+  }
+
+  .auto[data-playing] :global(svg:last-child),
+  .auto:not([data-playing]) :global(svg:first-child) { display: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .arrow, .dot::before { transition: none; }
+  }
+</style>

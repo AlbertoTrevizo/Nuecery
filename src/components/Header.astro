@@ -1,5 +1,4 @@
 ---
-import { WHATSAPP } from '../consts';
 import Icon from './Icon.astro';
 ---
 <header class="header">
@@ -12,9 +11,9 @@ import Icon from './Icon.astro';
       <a href="#cocina">En la cocina</a>
       <a href="#puntos-venta">Puntos de venta</a>
     </nav>
-    <a href={WHATSAPP} class="btn header-cta" target="_blank" rel="noopener">
-      <Icon name="whatsapp" /> Pedir
-    </a>
+    <button type="button" class="btn header-cta" data-cart-open aria-haspopup="dialog">
+      <Icon name="shopping-bag" /> Mi pedido <span class="count" data-cart-count hidden>0</span>
+    </button>
   </div>
 </header>
 
@@ -51,7 +50,25 @@ import Icon from './Icon.astro';
 
   .nav a:hover { border-color: var(--caramelo); }
 
-  .header-cta { padding: 0.55rem 1.2rem; }
+  .header-cta {
+    padding: 0.55rem 1.2rem;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .count {
+    min-width: 1.5rem;
+    padding-inline: 0.4rem;
+    border-radius: 999px;
+    background: var(--crema);
+    color: var(--terracota-oscuro);
+    font-size: 0.85rem;
+    line-height: 1.5rem;
+    text-align: center;
+  }
+
+  .count[hidden] { display: none; }
 
   @media (max-width: 760px) {
     .header-inner {

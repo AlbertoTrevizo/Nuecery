@@ -16,6 +16,14 @@ export async function loadSheet(url: string): Promise<Record<string, string>[]> 
     .filter(row => row.nombre && row.activo?.toLowerCase() !== 'no');
 }
 
+// Tamaños de un producto con su precio (null si la hoja no lo trae). Los precios van en el mismo
+// orden que las presentaciones. Un producto sin presentaciones se pide sin tamaño.
+export function parseSizes(row: Record<string, string>): { size: string; price: number | null }[] {
+  const precios = (row.precios ?? '').split(',').map(p => Number(p.replace(/[^\d.]/g, '')) || null);
+  const sizes = row.presentaciones.split(',').map((s, i) => ({ size: s.trim(), price: precios[i] ?? null })).filter(s => s.size);
+  return sizes.length ? sizes : [{ size: '', price: precios[0] ?? null }];
+}
+
 // Saca la latitud y longitud de un link de Google Maps. Los links cortos (maps.app.goo.gl)
 // redirigen a la URL completa, que trae el lugar como !3d<lat>!4d<lng>.
 // Si no se encuentran, regresa null y ese punto solo no sale en el mapa.
@@ -27,6 +35,15 @@ export async function mapCoords(link: string): Promise<[number, number] | null> 
   }
   const m = url.match(/!3d(-?[\d.]+)!4d(-?[\d.]+)/) ?? url.match(/@(-?[\d.]+),(-?[\d.]+)/);
   return m ? [Number(m[1]), Number(m[2])] : null;
+}
+
+const cutouts = import.meta.glob<{ default: ImageMetadata }>('./assets/images/recortes/*.webp', { eager: true });
+
+// Versión sin fondo de una foto local, si existe: nuez-corazon.jpg → recortes/nuez-corazon.webp
+export function resolveCutout(foto: string, size?: string): ImageMetadata | undefined {
+  if (size !== undefined && size !== '1 kg' && size !== '500 gr') return;
+  const suffix = size ? '-' + size.replace(' ', '') : '';
+  return cutouts[`./assets/images/recortes/${foto.replace(/\.\w+$/, '')}${suffix}.webp`]?.default;
 }
 
 const LOGO = '/images/nuecery-logo.png';

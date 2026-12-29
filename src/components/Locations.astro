@@ -1,43 +1,72 @@
 ---
-import LocationCard from './LocationCard.astro';
+import { Image } from 'astro:assets';
+import CarouselNav from './CarouselNav.astro';
+import Icon from './Icon.astro';
 import { SHEET_PUNTOS } from '../consts';
 import { loadSheet, resolveImage, mapCoords } from '../sheets';
 
-const locations = (await loadSheet(SHEET_PUNTOS)).map(row => ({
-  name: row.nombre,
-  address: row.direccion,
-  mapImage: resolveImage(row.foto),
-  mapLink: row.mapa
+const locations = await Promise.all((await loadSheet(SHEET_PUNTOS)).map(async row => {
+  const coords = await mapCoords(row.mapa);
+  if (!coords) console.warn(`[sheets] No se encontraron coordenadas para "${row.nombre}", no sale en el mapa.`);
+  return { name: row.nombre, address: row.direccion, image: resolveImage(row.foto), mapLink: row.mapa, coords };
 }));
 
-const points = (await Promise.all(locations.map(async ({ name, address, mapLink }) => {
-  const coords = await mapCoords(mapLink);
-  if (!coords) console.warn(`[sheets] No se encontraron coordenadas para "${name}", no sale en el mapa.`);
-  return coords && { name, address, mapLink, coords };
-}))).filter(Boolean);
+// un lugar por punto de venta (null si no tiene coordenadas), para que el índice coincida con el carrusel
+const points = locations.map(({ name, coords }) => coords && { name, coords });
+const hasMap = points.some(Boolean);
+
+const n = locations.length;
+const offset = (i: number) => (i > n / 2 ? i - n : i);
 ---
 
-<section id="puntos-venta" class="section locations">
+<section id="puntos-venta" class="section" role="region" aria-roledescription="carrusel" aria-label="Puntos de venta">
   <div class="container">
     <div class="section-head">
       <h2>Puntos de venta</h2>
       <p>Encuentra Nuecery en estos negocios de Cuauhtémoc.</p>
     </div>
-    <div class="locations-grid">
-      {locations.map(location => <LocationCard {...location} />)}
-    </div>
-    {points.length > 0 && (
-      <div class="map-card">
-        <h3>Encuéntranos en el mapa</h3>
-        <p class="map-hint">Usa dos dedos o los botones + y − para moverte por el mapa.</p>
-        <div id="mapa-puntos" class="map" role="region" aria-label="Mapa de los puntos de venta en Cuauhtémoc" data-points={JSON.stringify(points)}></div>
+    <div class:list={['layout', { 'with-map': hasMap }]}>
+      <div class="picker">
+        <div class="stage">
+          {locations.map(({ name, image }, i) => (
+            <div class="slide" data-i={i} data-active={i === 0 || undefined} style={`--off: ${offset(i)}`}>
+              {typeof image === 'string'
+                ? <img src={image} alt={`Foto de ${name}`} loading="lazy" draggable="false" />
+                : <Image src={image} alt={`Foto de ${name}`} width={720} widths={[360, 720]} sizes="(max-width: 860px) 70vw, 340px" draggable="false" />}
+            </div>
+          ))}
+        </div>
+        <CarouselNav names={locations.map(l => l.name)} prev="Punto de venta anterior" next="Punto de venta siguiente" />
+        <div class="details">
+          {locations.map(({ name, address, mapLink }, i) => (
+            <article class="detail" data-i={i} data-active={i === 0 || undefined}>
+              <h3>{name}</h3>
+              <p>{address}</p>
+              <a href={mapLink} target="_blank" rel="noopener"><Icon name="map-marker-alt" /> Cómo llegar</a>
+            </article>
+          ))}
+        </div>
       </div>
-    )}
+      {hasMap && (
+        <div class="map-card">
+          <div id="mapa-puntos" class="map" role="region" aria-label="Mapa de los puntos de venta en Cuauhtémoc" data-points={JSON.stringify(points)}></div>
+          <p class="map-hint">Usa dos dedos o los botones + y − para moverte por el mapa.</p>
+        </div>
+      )}
+    </div>
   </div>
 </section>
 
 <script>
+  import { carousel } from '../carousel';
   import { icons } from '../icons';
+
+  let current = 0;
+  let focusPoint: ((i: number) => void) | undefined; // existe cuando el mapa ya cargó
+  const go = carousel(document.getElementById('puntos-venta')!, i => {
+    current = i;
+    focusPoint?.(i);
+  });
 
   const el = document.getElementById('mapa-puntos');
   if (el) {
@@ -46,7 +75,7 @@ const points = (await Promise.all(locations.map(async ({ name, address, mapLink 
       observer.disconnect();
       const { default: L } = await import('leaflet');
       await import('leaflet/dist/leaflet.css');
-      const points: { name: string; address: string; mapLink: string; coords: [number, number] }[] = JSON.parse(el.dataset.points!);
+      const points: ({ name: string; coords: [number, number] } | null)[] = JSON.parse(el.dataset.points!);
       const map = L.map(el, { scrollWheelZoom: false, dragging: !L.Browser.mobile, touchZoom: true });
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
@@ -57,21 +86,29 @@ const points = (await Promise.all(locations.map(async ({ name, address, mapLink 
         className: 'map-pin',
         html: `<svg viewBox="${icons['map-marker-alt'].viewBox}" fill="currentColor" width="100%" height="100%" aria-hidden="true"><path d="${icons['map-marker-alt'].path}" /></svg>`,
         iconSize: [30, 40],
-        iconAnchor: [15, 40],
-        popupAnchor: [0, -36]
+        iconAnchor: [15, 40]
       });
 
-      const markers = points.map(p => {
-        // textContent en vez de HTML para que el texto de la hoja no se interprete
-        const popup = document.createElement('div');
-        const name = popup.appendChild(document.createElement('strong'));
-        name.textContent = p.name;
-        popup.appendChild(document.createElement('p')).textContent = p.address;
-        const link = popup.appendChild(document.createElement('a'));
-        Object.assign(link, { href: p.mapLink, target: '_blank', rel: 'noopener', textContent: 'Cómo llegar' });
-        return L.marker(p.coords, { icon, title: p.name, alt: p.name }).bindPopup(popup).addTo(map);
-      });
-      map.fitBounds(L.featureGroup(markers).getBounds(), { padding: [48, 48], maxZoom: 16 });
+      // tocar un pin también cambia el carrusel
+      const markers = points.map((p, i) => p && L.marker(p.coords, { icon, title: p.name, alt: p.name }).on('click', () => go(i)).addTo(map));
+      const bounds = L.latLngBounds(points.flatMap(p => (p ? [p.coords] : [])));
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+      focusPoint = i => {
+        markers.forEach((marker, m) => {
+          marker?.getElement()?.classList.toggle('active', m === i);
+          marker?.setZIndexOffset(m === i ? 1000 : 0);
+        });
+        const point = points[i];
+        const animate = !reduced.matches;
+        // sin coordenadas no hay a dónde ir: se ven todos los puntos
+        if (point) map.flyTo(point.coords, 16, { animate, duration: 1.2 });
+        else map.flyToBounds(bounds, { padding: [48, 48], maxZoom: 16, animate, duration: 1.2 });
+      };
+      const first = points[current];
+      if (first) map.setView(first.coords, 16);
+      else map.fitBounds(bounds, { padding: [48, 48], maxZoom: 16 });
+      focusPoint(current);
 
       // la rueda del mouse solo hace zoom al usar el mapa, así no atrapa el scroll de la página
       map.on('focus', () => map.scrollWheelZoom.enable());
@@ -82,85 +119,130 @@ const points = (await Promise.all(locations.map(async ({ name, address, mapLink 
 </script>
 
 <style>
-  .locations { background: var(--rosa); }
-
+  .section-head { margin-bottom: 1.5rem; }
   .section-head p { color: var(--ciruela); }
 
-  .locations-grid {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 1.75rem;
+  .layout {
+    display: grid;
+    align-items: center;
+    gap: 1.5rem;
   }
+
+  .layout > * { min-width: 0; }
+
+  .stage {
+    --w: min(56vw, 320px);
+    display: grid;
+    place-items: center;
+    padding-block: 1rem 1.5rem;
+    overflow: clip;
+    touch-action: pan-y;
+    user-select: none;
+  }
+
+  .slide {
+    --abs: max(var(--off), -1 * var(--off));
+    grid-area: 1 / 1;
+    width: var(--w);
+    z-index: calc(3 - var(--abs));
+    cursor: pointer;
+    transform:
+      translateX(calc(var(--off) * 45%))
+      rotate(calc(var(--off) * 4deg))
+      scale(calc(1 - var(--abs) * 0.2));
+    opacity: clamp(0, 2 - var(--abs), 1);
+    transition: transform 0.7s cubic-bezier(0.3, 1.2, 0.4, 1), opacity 0.5s;
+  }
+
+  .slide[data-active] { cursor: grab; }
+
+  .slide img {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: 24px;
+    background: var(--crema);
+    box-shadow: 0 10px 24px rgba(77, 58, 64, 0.25);
+  }
+
+  .slide img[src$='nuecery-logo.png'] { object-fit: contain; padding: 1.5rem; }
+
+  .details {
+    display: grid;
+    margin-top: 1.25rem;
+  }
+
+  .detail {
+    grid-area: 1 / 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    text-align: center;
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 0.2s, visibility 0.2s;
+  }
+
+  .detail[data-active] {
+    visibility: visible;
+    opacity: 1;
+    transition: opacity 0.5s 0.2s, visibility 0s 0.2s;
+  }
+
+  h3 { font-size: 1.8rem; }
+
+  .detail a {
+    color: var(--terracota-oscuro);
+    font-weight: 700;
+    text-underline-offset: 4px;
+  }
+
+  .detail a:hover { color: var(--ciruela); }
 
   .map-card {
-    margin-top: 3rem;
-    padding: 1.5rem;
+    padding: 0.75rem;
     background: var(--crema);
-    border-radius: 20px;
-    text-align: center;
-  }
-
-  .map-card h3 {
-    font-size: 1.6rem;
+    border-radius: 24px;
   }
 
   .map-hint {
-    margin: 0.5rem 0 1.25rem;
+    margin-top: 0.6rem;
     color: var(--ciruela-suave);
     font-size: 0.875rem;
+    text-align: center;
   }
 
   .map {
-    height: clamp(360px, 65vh, 560px);
+    height: clamp(300px, 45vh, 380px);
     border-radius: 14px;
     isolation: isolate; /* las capas de Leaflet no pasan encima del header fijo */
     font-family: var(--body);
-    text-align: left;
   }
 
   /* tono cálido sobre los mosaicos de OpenStreetMap para que combinen con la paleta */
   .map :global(.leaflet-tile-pane) { filter: sepia(0.25) saturate(0.85); }
 
   .map :global(.map-pin) {
-    color: var(--terracota-oscuro);
-    font-size: 2.5rem;
-    line-height: 1;
-    text-align: center;
+    color: var(--ciruela-suave);
     filter: drop-shadow(0 3px 3px rgba(77, 58, 64, 0.35));
   }
 
-  .map :global(.leaflet-popup-content-wrapper) {
-    background: var(--crema);
-    color: var(--ciruela);
-    border-radius: 14px;
+  .map :global(.map-pin svg) {
+    transform-origin: 50% 100%;
+    transition: transform 0.4s;
   }
 
-  .map :global(.leaflet-popup-content) {
-    margin: 0.9rem 1.1rem;
-    font-size: 0.95rem;
-    line-height: 1.4;
+  .map :global(.map-pin.active) { color: var(--terracota-oscuro); }
+  .map :global(.map-pin.active svg) { transform: scale(1.5); }
+
+  @media (min-width: 861px) {
+    .with-map { grid-template-columns: 1fr 1.2fr; gap: 2.5rem; }
+    .slide img { aspect-ratio: 1; }
+    .map { height: 480px; }
   }
 
-  .map :global(.leaflet-popup-content strong) {
-    font-family: var(--display);
-    font-size: 1.2rem;
-    font-weight: 400;
-  }
-
-  .map :global(.leaflet-popup-content p) {
-    margin: 0.25rem 0 0.5rem;
-    color: var(--ciruela-suave);
-  }
-
-  .map :global(.leaflet-popup-content a) {
-    color: var(--terracota-oscuro);
-    font-weight: 700;
-  }
-
-  .map :global(.leaflet-popup-tip) { background: var(--crema); }
-
-  @media (max-width: 640px) {
-    .map-card { padding: 0.75rem; }
+  @media (prefers-reduced-motion: reduce) {
+    .slide, .detail, .detail[data-active], .map :global(.map-pin svg) { transition: none; }
   }
 </style>

@@ -15,7 +15,7 @@ const ideas = [
 const products = await loadSheet(SHEET_PRODUCTOS);
 ---
 
-<section id="cocina" class="section kitchen">
+<section id="cocina" class="section">
   <div class="container kitchen-inner">
     <div class="kitchen-text">
       <h2>Para tu cocina y tu mesa</h2>
@@ -42,8 +42,6 @@ const products = await loadSheet(SHEET_PRODUCTOS);
 </section>
 
 <style>
-  .kitchen { background: var(--crema); }
-
   .kitchen-inner {
     display: grid;
     grid-template-columns: 1fr 2fr;

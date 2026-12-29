@@ -1,47 +1,199 @@
 ---
-import ProductCard from './ProductCard.astro';
+import { Image } from 'astro:assets';
+import CarouselNav from './CarouselNav.astro';
+import Icon from './Icon.astro';
 import { SHEET_PRODUCTOS } from '../consts';
-import { loadSheet, resolveImage } from '../sheets';
+import { loadSheet, resolveImage, resolveCutout, parseSizes } from '../sheets';
 
-const products = (await loadSheet(SHEET_PRODUCTOS)).map(row => ({
-  name: row.nombre,
-  description: row.descripcion,
-  image: resolveImage(row.foto),
-  presentaciones: row.presentaciones.split(',').map(s => s.trim()).filter(Boolean),
-  precios: row.precios.split(',').map(s => s.trim())
-}));
+const products = (await loadSheet(SHEET_PRODUCTOS)).map(row => {
+  const cutout = resolveCutout(row.foto);
+  return {
+    name: row.nombre,
+    description: row.descripcion,
+    image: cutout ?? resolveImage(row.foto),
+    isCutout: Boolean(cutout),
+    sizes: parseSizes(row)
+  };
+});
+
+// mismas vueltas que en carousel.ts, para que el HTML inicial ya salga acomodado
+const n = products.length;
+const offset = (i: number) => (i > n / 2 ? i - n : i);
 ---
 
-<section id="presentaciones" class="section">
+<section id="presentaciones" class="section presentations" role="region" aria-roledescription="carrusel" aria-label="Nuestras presentaciones">
+  <h2 class="visually-hidden">Nuestras presentaciones</h2>
+
+  <div class="stage">
+    {products.map(({ name, image, isCutout }, i) => (
+      <div class:list={['slide', { photo: !isCutout }]} data-i={i} data-active={i === 0 || undefined} style={`--off: ${offset(i)}`}>
+        {typeof image === 'string'
+          ? <img src={image} alt={`Bolsas de ${name} de Nuecery`} loading="lazy" draggable="false" />
+          : <Image src={image} alt={`Bolsas de ${name} de Nuecery`} width={960} widths={[480, 960]} sizes="(max-width: 760px) 70vw, 460px" draggable="false" />}
+      </div>
+    ))}
+  </div>
+
   <div class="container">
-    <div class="section-head">
-      <h2>Nuestras presentaciones</h2>
-      <p>Entera, en trozos, picada o garapiñada: elige la que va con tu receta.</p>
-    </div>
-    <div class="products" role="region" aria-label="Productos" tabindex="0">
-      {products.map(product => <ProductCard {...product} />)}
+    <CarouselNav names={products.map(p => p.name)} prev="Producto anterior" next="Producto siguiente" autoplay />
+    <div class="details">
+      {products.map(({ name, description, sizes }, i) => (
+        <article class="detail" data-i={i} data-active={i === 0 || undefined}>
+          <h3>{name}</h3>
+          <p>{description}</p>
+          <form class="add" data-add={name}>
+            <fieldset class="sizes">
+              <legend class="visually-hidden">Tamaño</legend>
+              {sizes.map(({ size, price }, j) => size && (
+                <label>
+                  <input type="radio" name="size" value={size} checked={j === 0} class="visually-hidden" />
+                  <span>{size}{price !== null && ` · $${price}`}</span>
+                </label>
+              ))}
+            </fieldset>
+            <button type="submit" class="btn"><Icon name="shopping-bag" /> Agregar</button>
+          </form>
+        </article>
+      ))}
     </div>
   </div>
 </section>
 
+<script>
+  import { carousel } from '../carousel';
+
+  carousel(document.getElementById('presentaciones')!);
+</script>
+
 <style>
-  .products {
+  .presentations {
+    overflow: clip;
+    padding-block: clamp(2.5rem, 5vw, 4rem);
+  }
+
+  .stage {
+    --w: min(66vw, 42vh, 400px);
+    display: grid;
+    justify-items: center;
+    align-items: end;
+    height: calc(var(--w) * 0.92);
+    margin-bottom: 1.75rem;
+    touch-action: pan-y;
+    user-select: none;
+  }
+
+  .slide {
+    --abs: max(var(--off), -1 * var(--off));
+    grid-area: 1 / 1;
+    width: var(--w);
+    height: calc(var(--w) * 0.9);
+    z-index: calc(3 - var(--abs));
+    cursor: pointer;
+    transform-origin: 50% 100%;
+    transform:
+      translateX(calc(var(--off) * 84%))
+      translateY(calc(var(--abs) * var(--abs) * 4%))
+      rotate(calc(var(--off) * 5deg))
+      scale(calc(1 - var(--abs) * 0.32 + var(--abs) * (var(--abs) - 1) * 0.06));
+    opacity: clamp(0, 3 - var(--abs), 1);
+    transition: transform 0.8s cubic-bezier(0.3, 1.2, 0.4, 1), opacity 0.5s;
+  }
+
+  .slide[data-active] { cursor: grab; }
+
+  .slide img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: 50% 100%;
+    filter: drop-shadow(0 14px 14px rgba(77, 58, 64, 0.28));
+  }
+
+  /* producto sin recorte: la foto normal en tarjeta */
+  .slide.photo img {
+    object-fit: cover;
+    border-radius: 24px;
+    filter: none;
+  }
+
+  .slide.photo img[src$='nuecery-logo.png'] { object-fit: contain; }
+
+  .details {
+    display: grid;
+    margin-top: 1rem;
+  }
+
+  .detail {
+    grid-area: 1 / 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    text-align: center;
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(1rem);
+    transition: opacity 0.2s, transform 0.2s, visibility 0.2s;
+  }
+
+  .detail[data-active] {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    transition: opacity 0.5s 0.2s, transform 0.5s 0.2s, visibility 0s 0.2s;
+  }
+
+  h3 { font-size: clamp(2.2rem, 5vw, 3.2rem); }
+
+  .sizes {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 1.75rem;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
   }
 
-  @media (max-width: 760px) {
-    .products {
-      flex-wrap: nowrap;
-      justify-content: flex-start;
-      overflow-x: auto;
-      scroll-snap-type: x mandatory;
-      margin-inline: -1rem;
-      padding-inline: 1rem;
-      scroll-padding-inline: 1rem;
-      scrollbar-width: none;
-    }
+  .add {
+    display: grid;
+    justify-items: center;
+    gap: 1rem;
+  }
+
+  .sizes label { position: relative; cursor: pointer; }
+
+  .sizes label span {
+    display: block;
+    padding: 0.45rem 1.1rem;
+    border: 2px solid var(--ciruela);
+    border-radius: 999px;
+    background: var(--crema);
+    font-size: 0.95rem;
+    font-weight: 700;
+  }
+
+  .sizes input:checked + span {
+    background: var(--ciruela);
+    color: var(--crema);
+  }
+
+  .sizes input:focus-visible + span {
+    outline: 3px solid var(--terracota-oscuro);
+    outline-offset: 3px;
+  }
+
+  .add .btn[hidden] { display: none; }
+
+  .detail .btn {
+    height: 3.5rem;
+    min-width: 12rem;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .slide, .detail, .detail[data-active] { transition: none; }
   }
 </style>

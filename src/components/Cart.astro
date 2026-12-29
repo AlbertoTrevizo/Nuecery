@@ -1,0 +1,358 @@
+---
+import { getImage } from 'astro:assets';
+import Icon from './Icon.astro';
+import { SHEET_PRODUCTOS } from '../consts';
+import { loadSheet, parseSizes, resolveCutout, resolveImage } from '../sheets';
+
+// Lo que se puede pedir hoy. El carrito guardado solo tiene nombres y cantidades,
+// así un producto que ya no existe se quita y los precios siempre son los de la hoja.
+const catalog = await Promise.all((await loadSheet(SHEET_PRODUCTOS)).flatMap(row =>
+  parseSizes(row).map(async ({ size, price }) => {
+    const image = resolveCutout(row.foto, size) ?? resolveImage(row.foto);
+    const src = typeof image === 'string' ? image : (await getImage({ src: image, width: 112, format: 'webp' })).src;
+    return { name: row.nombre, size, price, src };
+  })
+));
+---
+
+<dialog id="carrito" class="cart" closedby="any" aria-labelledby="carrito-titulo" data-catalog={JSON.stringify(catalog)}>
+  <div class="cart-inner">
+    <div class="cart-head">
+      <h2 id="carrito-titulo">Mi pedido</h2>
+      <button type="button" class="close" data-close aria-label="Cerrar pedido">×</button>
+    </div>
+
+    <div class="empty" data-empty>
+      <p>Todavía no agregas productos.</p>
+      <a href="#presentaciones" class="btn btn-outline" data-close>Ver productos</a>
+    </div>
+
+    <div class="full" data-full hidden>
+      <ul class="lines" data-lines></ul>
+      <div class="cart-foot">
+        <p class="total"><span data-count-text></span> <strong data-total></strong></p>
+        <p class="note" data-note>Te confirmamos el precio y la entrega por WhatsApp.</p>
+        <a class="btn send" data-send href="#" target="_blank" rel="noopener"><Icon name="whatsapp" /> Enviar pedido</a>
+        <button type="button" class="clear" data-clear>Vaciar pedido</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+<p class="visually-hidden" role="status" id="carrito-aviso"></p>
+
+<template id="carrito-linea">
+  <li class="line">
+    <img alt="" width="56" height="72" />
+    <div class="line-text">
+      <strong data-name></strong>
+      <span data-size></span>
+    </div>
+    <div class="qty">
+      <button type="button" data-step="-1">−</button>
+      <span data-qty></span>
+      <button type="button" data-step="1">+</button>
+    </div>
+  </li>
+</template>
+
+<script>
+  import { WHATSAPP } from '../consts';
+
+  type Item = { name: string; size: string; price: number | null; src: string };
+  const KEY = 'nuecery-pedido';
+  const MAX = 99;
+
+  const dialog = document.getElementById('carrito') as HTMLDialogElement;
+  const template = document.getElementById('carrito-linea') as HTMLTemplateElement;
+  const notice = document.getElementById('carrito-aviso')!;
+  const $ = <T extends HTMLElement = HTMLElement>(sel: string) => dialog.querySelector<T>(sel)!;
+  const catalog: Item[] = JSON.parse(dialog.dataset.catalog!);
+  const keyOf = (name: string, size: string) => `${name}|${size}`;
+  const money = (value: number) => value.toLocaleString('es-MX', { style: 'currency', currency: 'MXN', minimumFractionDigits: value % 1 ? 2 : 0 });
+  const bags = (count: number) => `${count} ${count === 1 ? 'bolsa' : 'bolsas'}`;
+
+  let quantities: Record<string, number> = {};
+
+  function load() {
+    quantities = {};
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {};
+      for (const { name, size } of catalog) {
+        const qty = Math.min(MAX, Math.floor(Number(saved[keyOf(name, size)])));
+        if (qty > 0) quantities[keyOf(name, size)] = qty;
+      }
+    } catch { /* sin almacenamiento o dato dañado: el pedido empieza vacío */ }
+  }
+
+  function setQty(key: string, qty: number) {
+    if (qty > 0) quantities[key] = Math.min(MAX, qty);
+    else delete quantities[key];
+    try { localStorage.setItem(KEY, JSON.stringify(quantities)); } catch { /* dura solo esta visita */ }
+    render();
+  }
+
+  function updateControl(root: HTMLElement, name: string, size: string, qty: number) {
+    const label = [name, size].filter(Boolean).join(' ');
+    root.querySelector('[data-qty]')!.textContent = String(qty);
+    root.querySelector('[data-step="-1"]')!.setAttribute('aria-label', `Quitar una bolsa de ${label}`);
+    root.querySelector('[data-step="1"]')!.setAttribute('aria-label', `Agregar una bolsa de ${label}`);
+  }
+
+  const forms = document.querySelectorAll<HTMLFormElement>('form[data-add]');
+  const selectedSize = (form: HTMLFormElement) => String(new FormData(form).get('size') ?? '');
+
+  function syncForm(form: HTMLFormElement) {
+    const size = selectedSize(form);
+    const qty = quantities[keyOf(form.dataset.add!, size)] ?? 0;
+    form.querySelector('button[type="submit"]')!.toggleAttribute('hidden', qty > 0);
+    form.querySelector('.qty')!.toggleAttribute('hidden', !qty);
+    updateControl(form, form.dataset.add!, size, qty);
+  }
+
+  function render() {
+    forms.forEach(syncForm);
+    const lines = catalog
+      .map(item => ({ ...item, key: keyOf(item.name, item.size), qty: quantities[keyOf(item.name, item.size)] ?? 0 }))
+      .filter(line => line.qty > 0);
+    const count = lines.reduce((sum, line) => sum + line.qty, 0);
+    // el total solo sale si todos los productos del pedido tienen precio
+    const total = lines.every(line => line.price !== null) ? lines.reduce((sum, line) => sum + line.price! * line.qty, 0) : null;
+
+    document.querySelectorAll<HTMLElement>('[data-cart-open]').forEach(button => {
+      button.setAttribute('aria-label', count ? `Mi pedido, ${bags(count)}` : 'Mi pedido');
+      const badge = button.querySelector<HTMLElement>('[data-cart-count]')!;
+      badge.textContent = String(count);
+      badge.hidden = count === 0;
+    });
+
+    $('[data-empty]').hidden = count > 0;
+    $('[data-full]').hidden = count === 0;
+    $('[data-lines]').replaceChildren(...lines.map(({ key, name, size, price, qty, src }) => {
+      const row = (template.content.cloneNode(true) as DocumentFragment).firstElementChild as HTMLElement;
+      row.dataset.key = key;
+      row.querySelector('[data-name]')!.textContent = name;
+      row.querySelector('[data-size]')!.textContent = [size, price !== null && money(price)].filter(Boolean).join(' · ');
+      row.querySelector('img')!.src = src;
+      updateControl(row, name, size, qty);
+      return row;
+    }));
+    $('[data-count-text]').textContent = bags(count);
+    $('[data-total]').textContent = total === null ? '' : money(total);
+    $('[data-note]').textContent = total === null
+      ? 'Te confirmamos el precio y la entrega por WhatsApp.'
+      : 'Te confirmamos la entrega por WhatsApp.';
+
+    const message = [
+      'Hola, quiero hacer este pedido:',
+      '',
+      ...lines.map(({ name, size, price, qty }) =>
+        `• ${qty} × ${[name, size].filter(Boolean).join(', ')}${price === null ? '' : ` (${money(price * qty)})`}`),
+      '',
+      `Total: ${bags(count)}${total === null ? '' : `, ${money(total)}`}`
+    ].join('\n');
+    $<HTMLAnchorElement>('[data-send]').href = `${WHATSAPP}?text=${encodeURIComponent(message)}`;
+  }
+
+  forms.forEach(form => {
+    form.append(template.content.querySelector('.qty')!.cloneNode(true));
+    form.addEventListener('change', () => syncForm(form));
+
+    function change(step: number) {
+      const size = selectedSize(form);
+      const key = keyOf(form.dataset.add!, size);
+      const before = quantities[key] ?? 0;
+      setQty(key, before + step);
+      const qty = quantities[key] ?? 0;
+      notice.textContent = `${form.dataset.add} ${size}. Llevas ${bags(qty)}.`;
+      if (!before || !qty) form.querySelector<HTMLElement>(qty ? '[data-step="1"]' : '[type="submit"]')!.focus();
+    }
+
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      change(1);
+    });
+    form.addEventListener('click', e => {
+      const step = (e.target as HTMLElement).closest<HTMLElement>('[data-step]')?.dataset.step;
+      if (step) change(Number(step));
+    });
+  });
+
+  document.querySelectorAll('[data-cart-open]').forEach(button => button.addEventListener('click', () => dialog.showModal()));
+
+  dialog.addEventListener('click', e => {
+    const target = e.target as HTMLElement;
+    if (target.closest('[data-close]')) return dialog.close();
+    if (target.closest('[data-clear]')) {
+      for (const key of Object.keys(quantities)) delete quantities[key];
+      setQty('', 0);
+      $('.close').focus();
+      return;
+    }
+    const step = target.closest<HTMLElement>('[data-step]')?.dataset.step;
+    if (step) {
+      const key = target.closest<HTMLElement>('[data-key]')!.dataset.key!;
+      setQty(key, quantities[key] + Number(step));
+      // la lista se vuelve a dibujar, así que se regresa el foco al mismo botón
+      const row = [...dialog.querySelectorAll<HTMLElement>('[data-key]')].find(r => r.dataset.key === key);
+      (row?.querySelector<HTMLElement>(`[data-step="${step}"]`) ?? $('.close')).focus();
+      return;
+    }
+    // Safari todavía no tiene closedby: el fondo es el propio dialog, el contenido es .cart-inner
+    if (target === dialog && !('closedBy' in HTMLDialogElement.prototype)) dialog.close();
+  });
+
+  // otra pestaña cambió el pedido, o se regresó a la página
+  window.addEventListener('storage', e => { if (e.key === KEY) { load(); render(); } });
+  window.addEventListener('pageshow', e => { if (e.persisted) { load(); render(); } });
+
+  load();
+  render();
+</script>
+
+<style>
+  .cart {
+    width: min(100%, 420px);
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0 0 0 auto;
+    padding: 0;
+    border: 0;
+    background: var(--crema);
+    color: var(--ciruela);
+    overscroll-behavior: contain;
+  }
+
+  .cart::backdrop {
+    background: rgba(77, 58, 64, 0.5);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .cart[open] { animation: entra 0.3s ease-out; }
+    @keyframes entra { from { transform: translateX(100%); } }
+  }
+
+  .cart-inner {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+    padding: 1.5rem;
+  }
+
+  .cart-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+  }
+
+  h2 { font-size: 2rem; }
+
+  button {
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .close {
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-right: -0.75rem;
+    font-size: 1.9rem;
+    line-height: 1;
+  }
+
+  .empty {
+    display: grid;
+    justify-items: center;
+    gap: 1.25rem;
+    margin-block: auto;
+    text-align: center;
+  }
+
+  .full {
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .lines {
+    margin: 0 0 1.5rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  .line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: 1rem;
+    border-bottom: 1px solid rgba(77, 58, 64, 0.15);
+  }
+
+  .line img { flex: none; height: 72px; object-fit: contain; }
+  .line-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .line-text strong { display: block; }
+  .line-text span { color: var(--ciruela-suave); font-size: 0.925rem; }
+
+  .qty {
+    display: flex;
+    align-items: center;
+    border-radius: 999px;
+    background: var(--rosa);
+    font-weight: 700;
+  }
+
+  :global(form) .qty {
+    width: 12rem;
+    height: 3.5rem;
+    justify-content: space-between;
+  }
+
+  .qty button {
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .qty span { min-width: 1.5rem; text-align: center; }
+
+  [hidden] { display: none; }
+
+  .cart-foot {
+    position: sticky;
+    bottom: 0;
+    display: grid;
+    gap: 0.75rem;
+    margin-top: auto;
+    padding-block: 1rem;
+    background: var(--crema);
+  }
+
+  .total {
+    display: flex;
+    justify-content: space-between;
+    font-size: 1.15rem;
+    font-weight: 700;
+  }
+
+  .note { color: var(--ciruela-suave); font-size: 0.9rem; }
+
+  .clear {
+    justify-self: center;
+    padding: 0.4rem 0.75rem;
+    color: var(--ciruela-suave);
+    font-size: 0.9rem;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+</style>
